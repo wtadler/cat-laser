@@ -1,0 +1,33 @@
+alias: Cat Laser Area Preset
+description: >-
+  Parses input_select.cat_laser_area's bracket-string format and pushes the
+  four bounds to the ESPHome area numbers whenever the preset changes.
+triggers:
+  - entity_id: input_select.cat_laser_area
+    trigger: state
+variables:
+  coords: >-
+    {{ trigger.to_state.state.split('[')[1].split(']')[0].replace('(',
+    '').replace(')', '').split(',') }}
+actions:
+  - action: number.set_value
+    target:
+      entity_id: number.cat_laser_area_x_min
+    data:
+      value: "{{ coords[0] | int }}"
+  - action: number.set_value
+    target:
+      entity_id: number.cat_laser_area_y_min
+    data:
+      value: "{{ coords[1] | int }}"
+  - action: number.set_value
+    target:
+      entity_id: number.cat_laser_area_x_max
+    data:
+      value: "{{ coords[2] | int }}"
+  - action: number.set_value
+    target:
+      entity_id: number.cat_laser_area_y_max
+    data:
+      value: "{{ coords[3] | int }}"
+mode: single

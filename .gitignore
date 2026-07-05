@@ -1,0 +1,5 @@
+secrets.yaml
+.esphome/
+.DS_Store
+Home Assistant Cat Laser*/
+cat-laser.yaml

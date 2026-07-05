@@ -1,0 +1,370 @@
+esphome:
+  name: cat-laser
+  friendly_name: Cat Laser
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+# Enable logging
+logger:
+
+api:
+  encryption:
+    key: "XXXX"
+    
+ota:
+  - platform: esphome
+    password: "XXXX"
+
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: "Cat-Laser Fallback Hotspot"
+    password: "XXXX"
+
+captive_portal:
+
+output:
+  - platform: ledc
+    id: ledc_1
+    pin: GPIO18
+    frequency: 50 Hz
+  - platform: ledc
+    id: ledc_2
+    pin: GPIO14
+    frequency: 50 Hz
+
+
+servo:
+  - id: servo_y
+    output: ledc_1
+    transition_length: "5s"
+    auto_detach_time: 1s
+  - id: servo_x
+    output: ledc_2
+    transition_length: "5s"
+    auto_detach_time: 1s
+
+number:
+  - platform: template
+    name: Servo X
+    min_value: -100
+    initial_value: 0
+    max_value: 100
+    step: 1
+    optimistic: true
+    set_action:
+      then:
+        - servo.write:
+            id: servo_x
+            level: !lambda 'return x / 100.0;'
+    icon: "mdi:axis-x-arrow"
+  - platform: template
+    name: Servo Y
+    min_value: -100
+    initial_value: 0
+    max_value: 100
+    step: 1
+    optimistic: true
+    set_action:
+      then:
+        - servo.write:
+            id: servo_y
+            level: !lambda 'return x / 100.0;'
+    icon: "mdi:axis-y-arrow"
+  - platform: template
+    name: Speed
+    min_value: 0
+    max_value: 100
+    initial_value: 50
+    step: 1
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: "%"
+    set_action:
+      then:
+        - lambda: |-
+            float min_ms = 250;
+            float max_ms = 10000;
+            float mapped_ms = min_ms + (1.0 - (x / 100.0)) * (max_ms - min_ms);
+            id(servo_x)->set_transition_length(mapped_ms);
+            id(servo_y)->set_transition_length(mapped_ms);
+    icon: "mdi:speedometer"
+  - platform: template
+    name: "Area X Min"
+    min_value: -100
+    max_value: 100
+    step: 1
+    initial_value: -100
+    optimistic: true
+    restore_value: true
+    set_action:
+      then:
+        - lambda: 'id(bxmin) = x / 100.0;'
+  - platform: template
+    name: "Area X Max"
+    min_value: -100
+    max_value: 100
+    step: 1
+    initial_value: 100
+    optimistic: true
+    restore_value: true
+    set_action:
+      then:
+        - lambda: 'id(bxmax) = x / 100.0;'
+  - platform: template
+    name: "Area Y Min"
+    min_value: -100
+    max_value: 100
+    step: 1
+    initial_value: -100
+    optimistic: true
+    restore_value: true
+    set_action:
+      then:
+        - lambda: 'id(bymin) = x / 100.0;'
+  - platform: template
+    name: "Area Y Max"
+    min_value: -100
+    max_value: 100
+    step: 1
+    initial_value: 100
+    optimistic: true
+    restore_value: true
+    set_action:
+      then:
+        - lambda: 'id(bymax) = x / 100.0;'
+  - platform: template
+    name: "Intensity"
+    min_value: 0
+    max_value: 100
+    step: 1
+    initial_value: 50
+    optimistic: true
+    restore_value: true
+    set_action:
+      then:
+        - lambda: 'id(intensity) = x / 100.0;'
+    icon: "mdi:speedometer-medium"
+  - platform: template
+    name: "Session Length"
+    min_value: 1
+    max_value: 120
+    step: 1
+    initial_value: 20
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: "min"
+    set_action:
+      then:
+        - lambda: 'id(session_length_min) = x;'
+    icon: "mdi:timer-outline"
+
+
+switch:
+  - platform: gpio
+    pin: GPIO26
+    name: "Laser"
+    restore_mode: ALWAYS_OFF
+    icon: "mdi:laser-pointer"
+    id: laser
+  - platform: template
+    name: "Entertainment Mode"
+    id: entertain_mode
+    icon: "mdi:cat"
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    turn_on_action:
+      - lambda: |-
+          id(px) = 0; id(py) = 0;
+          id(st) = 0; id(t) = 0; id(t0) = 1;
+          id(servo_x)->set_transition_length(60);
+          id(servo_y)->set_transition_length(60);
+          id(ent) = true;
+      - switch.turn_on: laser
+      - delay: !lambda 'return (uint32_t)(id(session_length_min) * 60000);'
+      - switch.turn_off: entertain_mode
+    turn_off_action:
+      - lambda: 'id(ent) = false;'
+      - switch.turn_off: laser
+
+        
+button:
+  - platform: restart
+    name: "Cat Laser Restart"
+
+
+globals:
+  - id: ent
+    type: bool
+    initial_value: 'false'
+  - id: px      # current pos, servo level space -1..1
+    type: float
+    initial_value: '0'
+  - id: py
+    type: float
+    initial_value: '0'
+  - id: sx       # lerp start
+    type: float
+  - id: sy
+    type: float
+  - id: tx       # target
+    type: float
+  - id: ty
+    type: float
+  - id: st       # state: 0 freeze 1 dart 2 skitter 3 circle 4 waggle 5 creep
+    type: int
+    initial_value: '0'
+  - id: t        # ticks left in state
+    type: int
+    initial_value: '0'
+  - id: t0       # ticks total
+    type: int
+    initial_value: '1'
+  - id: cx
+    type: float
+  - id: cy
+    type: float
+  - id: cr
+    type: float
+  - id: cph
+    type: float
+  - id: cdir
+    type: float
+  - id: cspd
+    type: float
+  - id: wamp
+    type: float
+  - id: wph
+    type: float
+  - id: wfreq
+    type: float
+  - id: wnx
+    type: float
+  - id: wny
+    type: float
+  - id: bxmin
+    type: float
+    initial_value: '-1'
+  - id: bxmax
+    type: float
+    initial_value: '1'
+  - id: bymin
+    type: float
+    initial_value: '-1'
+  - id: bymax
+    type: float
+    initial_value: '1'
+  - id: intensity
+    type: float
+    initial_value: '0.5'
+  - id: session_length_min
+    type: float
+    initial_value: '20'
+
+interval:
+  - interval: 50ms
+    then:
+      - lambda: |-
+          if (!id(ent)) return;
+
+          float xmin = id(bxmin), xmax = id(bxmax);
+          float ymin = id(bymin), ymax = id(bymax);
+          float rx = xmax - xmin, ry = ymax - ymin;
+          float I = id(intensity);
+          auto cl = [](float v, float a, float b){ return v < a ? a : (v > b ? b : v); };
+
+          // pick a new behavior when the current one expires
+          if (id(t) <= 0) {
+            int prev = id(st);
+            float r = random_float();
+            int s;
+            if ((prev == 1 || prev == 2) && random_float() < 0.6f) {
+              s = 0;                        // freeze after a chase
+            } else if (r < 0.28f) s = 0;    // freeze
+            else if (r < 0.55f) s = 1;      // dart
+            else if (r < 0.70f) s = 2;      // skitter
+            else if (r < 0.82f) s = 3;      // circle
+            else if (r < 0.93f) s = 4;      // waggle
+            else                s = 5;      // creep
+
+            id(st) = s;
+            id(sx) = id(px); id(sy) = id(py);
+
+            if (s == 0) {                                   // FREEZE
+              int base = 10 + (int)(random_float() * 50);   // 0.5–3.0s
+              id(t) = (int)(base * (1.0f - 0.6f * I));
+              if (id(t) < 4) id(t) = 4;
+            } else if (s == 1) {                            // DART
+              float ang = random_float() * 6.2832f;
+              float dist = 0.3f + 0.5f * random_float();
+              id(tx) = cl(id(px) + cos(ang) * dist * rx * 0.5f, xmin, xmax);
+              id(ty) = cl(id(py) + sin(ang) * dist * ry * 0.5f, ymin, ymax);
+              id(t) = 5 + (int)(random_float() * 7);        // 0.25–0.6s, snappy
+            } else if (s == 2) {                            // SKITTER
+              id(t) = 10 + (int)(random_float() * 24);
+            } else if (s == 3) {                            // CIRCLE
+              id(cr) = 0.10f + 0.25f * random_float();
+              id(cx) = id(px); id(cy) = id(py);
+              id(cph) = random_float() * 6.2832f;
+              id(cdir) = random_float() < 0.5f ? 1.0f : -1.0f;
+              id(cspd) = (0.10f + 0.18f * random_float()) * (0.6f + 0.8f * I);
+              id(t) = 30 + (int)(random_float() * 50);      // 1.5–4s
+            } else if (s == 4) {                            // WAGGLE (line jiggle)
+              float ang = random_float() * 6.2832f;
+              id(wnx) = cos(ang); id(wny) = sin(ang);
+              id(wamp) = 0.10f + 0.22f * random_float();
+              id(wph) = 0;
+              id(wfreq) = (0.4f + 0.5f * random_float()) * (0.7f + 0.9f * I);
+              id(cx) = id(px); id(cy) = id(py);
+              id(t) = 16 + (int)(random_float() * 34);
+            } else {                                        // CREEP (slow slide)
+              float ang = random_float() * 6.2832f;
+              float dist = 0.15f + 0.25f * random_float();
+              id(tx) = cl(id(px) + cos(ang) * dist * rx * 0.5f, xmin, xmax);
+              id(ty) = cl(id(py) + sin(ang) * dist * ry * 0.5f, ymin, ymax);
+              id(t) = 30 + (int)(random_float() * 40);
+            }
+            id(t0) = id(t) > 0 ? id(t) : 1;
+          }
+
+          // advance the current behavior
+          int s = id(st);
+          float p = 1.0f - ((float)id(t) / (float)id(t0));
+          if (p < 0) p = 0; if (p > 1) p = 1;
+
+          if (s == 0) {                                     // freeze + rare micro-twitch
+            if (random_float() < 0.04f) {
+              id(px) = cl(id(px) + (random_float() - 0.5f) * 0.03f, xmin, xmax);
+              id(py) = cl(id(py) + (random_float() - 0.5f) * 0.03f, ymin, ymax);
+            }
+          } else if (s == 1) {                              // dart, ease-out
+            float e = 1.0f - (1.0f - p) * (1.0f - p);
+            id(px) = cl(id(sx) + (id(tx) - id(sx)) * e, xmin, xmax);
+            id(py) = cl(id(sy) + (id(ty) - id(sy)) * e, ymin, ymax);
+          } else if (s == 2) {                              // skitter random walk
+            id(px) = cl(id(px) + (random_float() - 0.5f) * 0.10f, xmin, xmax);
+            id(py) = cl(id(py) + (random_float() - 0.5f) * 0.10f, ymin, ymax);
+          } else if (s == 3) {                              // circle
+            id(cph) += id(cdir) * id(cspd);
+            id(px) = cl(id(cx) + cos(id(cph)) * id(cr), xmin, xmax);
+            id(py) = cl(id(cy) + sin(id(cph)) * id(cr), ymin, ymax);
+          } else if (s == 4) {                              // waggle along an axis
+            id(wph) += id(wfreq);
+            float d = sin(id(wph)) * id(wamp);
+            id(px) = cl(id(cx) + id(wnx) * d, xmin, xmax);
+            id(py) = cl(id(cy) + id(wny) * d, ymin, ymax);
+          } else {                                        // creep, linear
+            id(px) = cl(id(sx) + (id(tx) - id(sx)) * p, xmin, xmax);
+            id(py) = cl(id(sy) + (id(ty) - id(sy)) * p, ymin, ymax);
+          }
+
+          id(t) = id(t) - 1;
+          id(servo_x)->write(id(px));
+          id(servo_y)->write(id(py));
