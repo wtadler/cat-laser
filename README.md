@@ -1,15 +1,14 @@
-# Cat Laser
+# Robotic Cat Laser
 
-<img src="images/assembled-with-cat.jpeg" alt="Cat investigating the laser assembly" width="400">
+<img src="images/assembled-with-cat.jpeg" alt="Cat and robotic laser" width="400">
 
-An ESP32-powered, 3D-printed cat laser toy that runs autonomously via [ESPHome](https://esphome.io/) and [Home Assistant](https://www.home-assistant.io/). The firmware drives two servos through six cat-like movement patterns (freeze, dart, skitter, circle, waggle, creep) entirely on-device at a 50ms tick rate -- no network dependency during play.
+An ESP32-powered, 3D-printable robotic cat laser that runs via [ESPHome](https://esphome.io/) and [Home Assistant](https://www.home-assistant.io/), giving your cat(s) a lot of fun and exercise.
 
 **[Thingiverse page](https://www.thingiverse.com/thing:6863123)** for full build instructions, parts list, and 3D print files.
 
 ## Home Assistant Dashboard
 
-![Home Assistant dashboard card](images/HA-dash.png)
-
+<img src="images/HA-dash.png" alt="Home Assistant dashboard card" width="400">
 
 ## Wiring
 
